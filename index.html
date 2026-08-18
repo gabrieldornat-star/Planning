@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon Planning</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f5f5f5;
+    color: #222;
+}
+
+header {
+    background: white;
+    border-bottom: 1px solid #ddd;
+    padding: 18px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.topbar {
+    max-width: 1400px;
+    margin: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+h1 {
+    margin: 0;
+    font-size: 24px;
+}
+
+.buttons {
+    display: flex;
+    gap: 8px;
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 15px;
+    cursor: pointer;
+    font-size: 14px;
+    background: #222;
+    color: white;
+}
+
+button.secondary {
+    background: #eee;
+    color: #333;
+}
+
+button.delete {
+    background: #ffe2e2;
+    color: #b00000;
+}
+
+main {
+    max-width: 1400px;
+    margin: 25px auto;
+    padding: 0 15px;
+}
+
+.week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(160px, 1fr));
+    gap: 10px;
+    overflow-x: auto;
+}
+
+.day {
+    background: white;
+    min-height: 500px;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.day-header {
+    padding: 15px;
+    background: #fafafa;
+    border-bottom: 1px solid #ddd;
+    font-weight: bold;
+}
+
+.day-header small {
+    display: block;
+    margin-top: 5px;
+    color: #888;
+    font-weight: normal;
+}
+
+.today .day-header {
+    background: #222;
+    color: white;
+}
+
+.today .day-header small {
+    color: #ccc;
+}
+
+.events {
+    padding: 10px;
+}
+
+.empty {
+    text-align: center;
+    color: #aaa;
+    padding: 35px 5px;
+    font-size: 13px;
+}
+
+.event {
+    background: white;
+    border: 1px solid #ddd;
+    border-left: 4px solid #222;
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+}
+
+.event:hover {
+    background: #f8f8f8;
+}
+
+.event-time {
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 5px;
+}
+
+.event-title {
+    font-weight: bold;
+}
+
+.event-note {
+    font-size: 13px;
+    color: #777;
+    margin-top: 5px;
+    white-space: pre-wrap;
+}
+
+.info {
+    margin-top: 15px;
+    color: #888;
+    font-size: 13px;
+}
+
+/* Fenêtre */
+dialog {
+    width: min(450px, calc(100% - 30px));
+    border: none;
+    border-radius: 15px;
+    padding: 0;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+}
+
+dialog::backdrop {
+    background: rgba(0,0,0,.45);
+}
+
+.modal {
+    padding: 25px;
+}
+
+.modal h2 {
+    margin-top: 0;
+}
+
+label {
+    display: block;
+    margin-top: 15px;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+input,
+textarea,
+select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+}
+
+textarea {
+    min-height: 80px;
+    resize: vertical;
+}
+
+.modal-buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 20px;
+}
+
+.right-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.hidden {
+    display: none;
+}
+
+@media (max-width: 800px) {
+
+    .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .week {
+        grid-template-columns: repeat(7, 230px);
+    }
+
+    main {
+        padding: 0 10px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="topbar">
+
+        <h1>Mon Planning</h1>
+
+        <div class="buttons">
+            <button class="secondary" id="todayBtn">
+                Aujourd'hui
+            </button>
+
+            <button id="addBtn">
+                + Ajouter
+            </button>
+
+            <button class="delete" id="clearBtn">
+                Tout effacer
+            </button>
+        </div>
+
+    </div>
+</header>
+
+
+<main>
+
+    <div class="week" id="week"></div>
+
+    <div class="info">
+        Clique sur une activité pour la modifier.
+        Ton planning est sauvegardé automatiquement sur cet appareil.
+    </div>
+
+</main>
+
+
+<dialog id="dialog">
+
+    <form id="eventForm" class="modal">
+
+        <h2 id="modalTitle">
+            Ajouter une activité
+        </h2>
+
+        <label>Jour</label>
+
+        <select id="day">
+            <option value="lundi">Lundi</option>
+            <option value="mardi">Mardi</option>
+            <option value="mercredi">Mercredi</option>
+            <option value="jeudi">Jeudi</option>
+            <option value="vendredi">Vendredi</option>
+            <option value="samedi">Samedi</option>
+            <option value="dimanche">Dimanche</option>
+        </select>
+
+
+        <label>Heure</label>
+
+        <input
+            id="time"
+            type="time"
+            required
+        >
+
+
+        <label>Activité</label>
+
+        <input
+            id="title"
+            type="text"
+            placeholder="Ex : Cours de maths"
+            required
+        >
+
+
+        <label>Note</label>
+
+        <textarea
+            id="note"
+            placeholder="Salle, adresse, informations..."
+        ></textarea>
+
+
+        <label>Couleur</label>
+
+        <select id="color">
+
+            <option value="#222222">
+                Noir
+            </option>
+
+            <option value="#2563eb">
+                Bleu
+            </option>
+
+            <option value="#16a34a">
+                Vert
+            </option>
+
+            <option value="#dc2626">
+                Rouge
+            </option>
+
+            <option value="#9333ea">
+                Violet
+            </option>
+
+            <option value="#ea580c">
+                Orange
+            </option>
+
+        </select>
+
+
+        <div class="modal-buttons">
+
+            <button
+                type="button"
+                class="delete hidden"
+                id="deleteBtn"
+            >
+                Supprimer
+            </button>
+
+            <div class="right-buttons">
+
+                <button
+                    type="button"
+                    class="secondary"
+                    id="cancelBtn"
+                >
+                    Annuler
+                </button>
+
+                <button type="submit">
+                    Enregistrer
+                </button>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+
+<script>
+
+const days = [
+    { id: "lundi", name: "Lundi" },
+    { id: "mardi", name: "Mardi" },
+    { id: "mercredi", name: "Mercredi" },
+    { id: "jeudi", name: "Jeudi" },
+    { id: "vendredi", name: "Vendredi" },
+    { id: "samedi", name: "Samedi" },
+    { id: "dimanche", name: "Dimanche" }
+];
+
+let events =
+    JSON.parse(localStorage.getItem("monPlanning")) || [];
+
+let editingId = null;
+
+
+const week =
+    document.getElementById("week");
+
+const dialog =
+    document.getElementById("dialog");
+
+const form =
+    document.getElementById("eventForm");
+
+const dayInput =
+    document.getElementById("day");
+
+const timeInput =
+    document.getElementById("time");
+
+const titleInput =
+    document.getElementById("title");
+
+const noteInput =
+    document.getElementById("note");
+
+const colorInput =
+    document.getElementById("color");
+
+const deleteBtn =
+    document.getElementById("deleteBtn");
+
+
+/* Sauvegarde */
+
+function save() {
+
+    localStorage.setItem(
+        "monPlanning",
+        JSON.stringify(events)
+    );
+
+}
+
+
+/* Jour actuel */
+
+function getToday() {
+
+    const number =
+        new Date().getDay();
+
+    return [
+        "dimanche",
+        "lundi",
+        "mardi",
+        "mercredi",
+        "jeudi",
+        "vendredi",
+        "samedi"
+    ][number];
+
+}
+
+
+/* Affichage */
+
+function render() {
+
+    week.innerHTML = "";
+
+    const today = getToday();
+
+    days.forEach(day => {
+
+        const column =
+            document.createElement("div");
+
+        column.className =
+            "day" +
+            (day.id === today ? " today" : "");
+
+
+        const header =
+            document.createElement("div");
+
+        header.className =
+            "day-header";
+
+        header.innerHTML =
+            day.name +
+            `<small>${
+                day.id === today
+                    ? "Aujourd'hui"
+                    : "Votre planning"
+            }</small>`;
+
+
+        const eventsContainer =
+            document.createElement("div");
+
+        eventsContainer.className =
+            "events";
+
+
+        const dayEvents =
+            events
+                .filter(event => event.day === day.id)
+                .sort((a, b) =>
+                    a.time.localeCompare(b.time)
+                );
+
+
+        if (dayEvents.length === 0) {
+
+            eventsContainer.innerHTML =
+                `<div class="empty">
+                    Aucune activité
+                </div>`;
+
+        }
+
+
+        dayEvents.forEach(event => {
+
+            const item =
+                document.createElement("div");
+
+            item.className =
+                "event";
+
+            item.style.borderLeftColor =
+                event.color || "#222";
+
+
+            item.innerHTML = `
+
+                <div class="event-time">
+                    ${event.time}
+                </div>
+
+                <div class="event-title">
+                    ${escapeHtml(event.title)}
+                </div>
+
+                ${
+                    event.note
+                    ? `<div class="event-note">
+                        ${escapeHtml(event.note)}
+                       </div>`
+                    : ""
+                }
+
+            `;
+
+
+            item.addEventListener(
+                "click",
+                () => editEvent(event.id)
+            );
+
+
+            eventsContainer.appendChild(item);
+
+        });
+
+
+        column.appendChild(header);
+
+        column.appendChild(eventsContainer);
+
+        week.appendChild(column);
+
+    });
+
+}
+
+
+/* Sécurité pour les textes */
+
+function escapeHtml(text) {
+
+    const div =
+        document.createElement("div");
+
+    div.textContent = text;
+
+    return div.innerHTML;
+
+}
+
+
+/* Ajouter */
+
+function addEvent(day = getToday()) {
+
+    editingId = null;
+
+    document.getElementById("modalTitle")
+        .textContent =
+        "Ajouter une activité";
+
+    dayInput.value = day;
+
+    timeInput.value = "";
+
+    titleInput.value = "";
+
+    noteInput.value = "";
+
+    colorInput.value = "#222222";
+
+    deleteBtn.classList.add("hidden");
+
+    dialog.showModal();
+
+    setTimeout(
+        () => titleInput.focus(),
+        100
+    );
+
+}
+
+
+/* Modifier */
+
+function editEvent(id) {
+
+    const event =
+        events.find(
+            item => item.id === id
+        );
+
+    if (!event) return;
+
+    editingId = id;
+
+    document.getElementById("modalTitle")
+        .textContent =
+        "Modifier l'activité";
+
+    dayInput.value =
+        event.day;
+
+    timeInput.value =
+        event.time;
+
+    titleInput.value =
+        event.title;
+
+    noteInput.value =
+        event.note || "";
+
+    colorInput.value =
+        event.color || "#222222";
+
+    deleteBtn.classList.remove("hidden");
+
+    dialog.showModal();
+
+}
+
+
+/* Enregistrer */
+
+form.addEventListener(
+    "submit",
+    function(event) {
+
+        event.preventDefault();
+
+        const newEvent = {
+
+            id:
+                editingId ||
+                Date.now().toString(),
+
+            day:
+                dayInput.value,
+
+            time:
+                timeInput.value,
+
+            title:
+                titleInput.value.trim(),
+
+            note:
+                noteInput.value.trim(),
+
+            color:
+                colorInput.value
+
+        };
+
+
+        if (editingId) {
+
+            const index =
+                events.findIndex(
+                    event =>
+                    event.id === editingId
+                );
+
+            events[index] =
+                newEvent;
+
+        } else {
+
+            events.push(newEvent);
+
+        }
+
+
+        save();
+
+        render();
+
+        dialog.close();
+
+    }
+);
+
+
+/* Supprimer */
+
+deleteBtn.addEventListener(
+    "click",
+    function() {
+
+        if (!editingId) return;
+
+        const confirmation =
+            confirm(
+                "Supprimer cette activité ?"
+            );
+
+        if (!confirmation) return;
+
+
+        events =
+            events.filter(
+                event =>
+                event.id !== editingId
+            );
+
+
+        save();
+
+        render();
+
+        dialog.close();
+
+    }
+);
+
+
+/* Boutons */
+
+document
+    .getElementById("addBtn")
+    .addEventListener(
+        "click",
+        () => addEvent()
+    );
+
+
+document
+    .getElementById("cancelBtn")
+    .addEventListener(
+        "click",
+        () => dialog.close()
+    );
+
+
+document
+    .getElementById("clearBtn")
+    .addEventListener(
+        "click",
+        () => {
+
+            if (!events.length) return;
+
+            if (
+                confirm(
+                    "Supprimer tout le planning ?"
+                )
+            ) {
+
+                events = [];
+
+                save();
+
+                render();
+
+            }
+
+        }
+    );
+
+
+/* Aller à aujourd'hui */
+
+document
+    .getElementById("todayBtn")
+    .addEventListener(
+        "click",
+        () => {
+
+            const today =
+                document.querySelector(".today");
+
+            if (today) {
+
+                today.scrollIntoView({
+                    behavior: "smooth",
+                    inline: "center"
+                });
+
+            }
+
+        }
+    );
+
+
+/* Premier affichage */
+
+render();
+
+</script>
+
+</body>
+  </html>
